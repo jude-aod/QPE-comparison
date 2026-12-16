@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.pytest_cache/
+# course materials (not ours to publish in a public repo); kept locally
+docs/*.pdf
+# local tool state
+.claude/
