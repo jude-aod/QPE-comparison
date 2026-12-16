@@ -51,6 +51,11 @@ files it touches, and its dependencies. Split anything bigger than ~2 hours.
 * Report negative results and limitations plainly (see PLAN.md: mirror ambiguity, Aer
   batching bug, small readout-fix effect at low readout error).
 
+**Git**
+* Don't add `Co-Authored-By` (or other AI attribution) trailers to commits. Record AI
+  help in `report/ai_log.md` instead.
+* Course materials (`docs/*.pdf`) are git-ignored on purpose. Don't commit them.
+
 **Scope**
 * **Part A (core) comes first.** Don't spend report space or QPU budget on Part B until
   the Part A tasks marked as blockers are done.
@@ -109,7 +114,7 @@ files, so two people (or agents) can work at once. **Deps** must be `done` first
 | H2 | **[HUMAN]** Smoke test: `hardware.py plan --backend <ibm> --suite smoke`, then `submit --backend <ibm> --suite smoke`, then `retrieve --manifest results/hw_…_manifest.json` | H1 | results file exists, P(correct) for t=2 looks sane (> 0.8) | todo |
 | H3 | **[HUMAN]** Tier A run: `plan` then `submit --suite core`; `retrieve`; then `twin --manifest … --idle` and `twin --manifest …` (no idle) | H2 | `hw_*_results.json`, `hw_*_twin.json`, `hw_*_twin_idle.json` in `results/`; job IDs in manifest | todo |
 | H4 | **[HUMAN]** *(optional, Part B)* Tier B run if budget remains: `submit --suite decode inject`; `retrieve`; `twin --idle` | H3, B1 decided | results files exist | todo |
-| H5 | **[HUMAN]** Create the shared/public git repo (guidelines §5 require a public code link). Don't commit `.venv/` or tokens (`.gitignore` covers `.venv`) | – | repo URL here: ____ | todo |
+| H5 | **[HUMAN]** Create the shared/public git repo (guidelines §5 require a public code link). Don't commit `.venv/` or tokens (`.gitignore` covers `.venv`) | – | repo URL: https://github.com/jude-aod/QPE-comparison (public; course PDFs in `docs/` are git-ignored) | done (2026-12-16) |
 
 ### Lane S: Analysis code (agents OK; prepare now with dry-run data)
 
@@ -176,6 +181,8 @@ parallel with it. Start W1–W4, R1, S1, S2 right away.
 ---
 
 ## 5. Log (newest first, one line per finished task or finding)
+
+* 2026-12-16 · Claude (agent) · Git repo created and pushed to GitHub (H5). Commits must not carry AI co-author trailers (team preference).
 
 * 2026-12-16 · Claude (agent) · Restructured into Part A (core) / Part B (extension).
   Hardware suites now tiered (`smoke`, `core` = qpe+ipe only, `decode`, `inject`,
