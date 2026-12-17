@@ -1,0 +1,25 @@
+\section{Results: IBM hardware}\label{sec:results-hw}
+\todo{W5 (after H3 and S3). Hardware vs.\ idle-aware twin vs.\ plain twin vs.\ theory.
+Does iterative QPE still win? Which twin predicts the hardware better?}
+
+\begin{figure}[t]
+  \centering
+  \maybefig{hardware_\hwbackend}{\linewidth}
+  \caption{Hardware (solid, binomial error bars) vs.\ digital twin with and without idle
+  noise vs.\ theory.}
+  \label{fig:hardware}
+\end{figure}
+
+\begin{table}[t]
+  \centering\small
+  \caption{P(correct) on \hwname{} (standard error in the last digit).}
+  \label{tab:hw-acc}
+  \maybetable{accuracy_\hwbackend}
+\end{table}
+
+\begin{table}[t]
+  \centering\small
+  \caption{Compiled circuits as run on hardware (exact phase).}
+  \label{tab:hw-res}
+  \maybetable{resources_\hwbackend}
+\end{table}
