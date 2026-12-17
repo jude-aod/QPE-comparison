@@ -7,3 +7,11 @@ __pycache__/
 docs/*.pdf
 # local tool state
 .claude/
+# LaTeX build files (main.pdf is rebuilt with latexmk)
+report/*.aux
+report/*.log
+report/*.out
+report/*.bbl
+report/*.blg
+report/*.fls
+report/*.fdb_latexmk

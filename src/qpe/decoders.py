@@ -87,6 +87,50 @@ def readout_from_cal_records(cal_records: list[dict], method: str, t: int,
     return Readout(p01, p10)
 
 
+def cal_twice_rates(cal_records: list[dict], read: int = 0) -> dict[int, tuple[float, float]]:
+    """Per-physical-qubit (p01, p10) from hardware.py's ``cal_twice0/1`` circuits.
+
+    Each cal_twice circuit prepares |prep> on every listed qubit and measures it twice in
+    a row: clbit 2i = first read of qubits[i], clbit 2i+1 = second read. The first read
+    (``read=0``) is followed by more work on the same qubit, so it is a *mid-circuit*
+    measurement, the kind IPE feeds forward. ``read=1`` gives the second (terminal) read
+    compared with the prepared state; it also contains any flip caused by the first
+    measurement, so it is reported for diagnostics, not used as a readout error.
+    """
+    per_q: dict[int, dict[int, float]] = {}
+    for rec in cal_records:
+        if rec.get("kind") != "cal_twice":
+            continue
+        qubits, prep, shots = rec["qubits"], rec["prep"], sum(rec["counts"].values())
+        for i, q in enumerate(qubits):
+            ones = sum(n for k, n in rec["counts"].items()
+                       if k.replace(" ", "")[::-1][2 * i + read] == "1")
+            per_q.setdefault(q, {})[prep] = ones / shots
+    return {q: (d[0], 1 - d[1]) for q, d in per_q.items() if 0 in d and 1 in d}
+
+
+def readout_from_cal_twice(cal_records: list[dict], method: str, t: int,
+                           physical_qubits: list[int]) -> Readout:
+    """Readout errors with the *mid-circuit* rate where the measurement is mid-circuit.
+
+    IPE measures ancilla j = t-1, ..., 1 mid-circuit (more rounds follow on the same
+    qubit) and only j = 0 last. So for IPE, ancillas j >= 1 get the first-read rates of
+    the cal_twice circuits and j = 0 gets the terminal rate from the ``cal`` circuits.
+    Standard QPE measures everything at the end, so it gets the terminal rates. Falls
+    back to terminal rates for a qubit without cal_twice data.
+    """
+    term = readout_from_cal_records(cal_records, method, t, physical_qubits)
+    if method != "ipe":
+        return term
+    mid = cal_twice_rates(cal_records, read=0)
+    anc = ancilla_qubits(method, t, physical_qubits)
+    p01, p10 = list(term.p01), list(term.p10)
+    for j in range(1, t):
+        if anc[j] in mid:
+            p01[j], p10[j] = mid[anc[j]]
+    return Readout(tuple(p01), tuple(p10))
+
+
 # ---------------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------------

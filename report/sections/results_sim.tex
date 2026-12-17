@@ -1,0 +1,38 @@
+\section{Results: simulation}\label{sec:results-sim}
+\todo{W4. Every number must come from results/ via a script (tables/ or summarize.py).}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{noiseless_t4}
+  \caption{Noiseless Aer vs.\ theory for $t=4$.}
+  \label{fig:noiseless}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{resources_torino}
+  \caption{Compiled circuit size on the \texttt{ibm\_torino} model.}
+  \label{fig:resources}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.75\linewidth]{noisy_success}
+  \caption{P(correct), exact phase, under three device noise models, without (top) and
+  with (bottom) idle noise.}
+  \label{fig:noisy}
+\end{figure}
+
+\begin{table}[t]
+  \centering\small
+  \caption{P(correct) in device-noise simulation (\texttt{ibm\_torino} model + idle).}
+  \label{tab:sim}
+  \maybetable{accuracy_sim_noisy_fake_torino}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.6\linewidth]{ablation_fake_torino}
+  \caption{Error budget, $t=6$: noise components switched on one at a time.}
+  \label{fig:ablation}
+\end{figure}

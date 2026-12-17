@@ -1,0 +1,61 @@
+% Final report, CS 198-148 Quantum Algorithms DeCal (Fall 2026). Build: latexmk -pdf main.tex
+% Figures come from ../figures (scripts/plots.py), tables from tables/ (scripts/tables.py).
+% Never hand-edit numbers that come from results/: regenerate them.
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\graphicspath{{../figures/}}
+
+% ---- set after hardware task H1/H3 -------------------------------------------------
+\newcommand{\hwbackend}{ibm_BACKEND}   % e.g. ibm_torino (as in results/hw_<backend>_*)
+\newcommand{\codeurl}{\url{https://github.com/jude-aod/QPE-comparison}}
+% -------------------------------------------------------------------------------------
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+% Figure/table that may not exist yet (e.g. hardware): shows a red placeholder instead.
+% (\edef expands \hwbackend so the placeholder shows the real file name.)
+\newcommand{\maybefig}[2]{\edef\mfname{#1}\IfFileExists{../figures/\mfname.pdf}%
+  {\includegraphics[width=#2]{\mfname}}%
+  {\fbox{\parbox{#2}{\centering\vspace{1.5em}\textcolor{red}{figure
+   \texttt{\expandafter\detokenize\expandafter{\mfname}} not generated yet
+   (scripts/plots.py)}\vspace{1.5em}}}}}
+\newcommand{\maybetable}[1]{\edef\mtname{#1}\IfFileExists{tables/\mtname.tex}{\input{tables/\mtname}}%
+  {\textcolor{red}{table \texttt{\expandafter\detokenize\expandafter{\mtname}} not generated
+   yet (scripts/tables.py)}}}
+\newcommand{\hwname}{\texttt{\expandafter\detokenize\expandafter{\hwbackend}}}
+
+\title{Standard vs.\ Iterative Quantum Phase Estimation on Real IBM Hardware}
+\author{Team XX \todo{names}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\input{sections/abstract}
+\end{abstract}
+
+\input{sections/intro}
+\input{sections/background}
+\input{sections/methods}
+\input{sections/results_sim}
+\input{sections/results_hw}
+\input{sections/extension}   % Part B, optional: comment out if out of scope or space
+\input{sections/conclusion}
+
+\paragraph{Code.} All code, results and figure scripts: \codeurl.
+
+% Cite only papers a team member has read (course rule; see AGENTS.md R1).
+% Until the first \cite, bibtex reports "no \citation commands"; that is harmless.
+\bibliographystyle{unsrt}
+\bibliography{refs}
+
+\appendix
+\input{sections/ai}
+\end{document}
