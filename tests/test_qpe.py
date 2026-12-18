@@ -153,6 +153,48 @@ def test_fit_readout_is_unbiased_with_infinite_shots(method):
         assert theory.circular_error(est * 2**t, phi, t) < 0.05 / 2**t
 
 
+def _synthetic_cal(qubits, p01, p10, kind, shots, rng):
+    """Calibration records like hardware.py produces, from known readout errors.
+    kind 'cal': one read; 'cal_twice': two independent reads (clbits 2i, 2i+1)."""
+    reads = 1 if kind == "cal" else 2
+    recs = []
+    for prep in (0, 1):
+        flip = np.array([p01[q] if prep == 0 else p10[q] for q in qubits])
+        bits = np.full((shots, len(qubits) * reads), prep)
+        for i in range(len(qubits)):
+            for r in range(reads):
+                f = rng.random(shots) < flip[i]
+                bits[f, reads * i + r] ^= 1
+        counts: dict[str, int] = {}
+        for row in bits:
+            k = "".join(map(str, row[::-1]))  # clbit 0 rightmost, as in Qiskit
+            counts[k] = counts.get(k, 0) + 1
+        recs.append(dict(kind=kind, prep=prep, qubits=list(qubits), counts=counts))
+    return recs
+
+
+def test_readout_from_cal_twice_recovers_mid_circuit_errors():
+    rng = np.random.default_rng(1)
+    qubits, shots = [29, 28, 36], 20000
+    term01, term10 = {29: 0.01, 28: 0.02, 36: 0.015}, {29: 0.03, 28: 0.05, 36: 0.04}
+    mid01, mid10 = {29: 0.04, 28: 0.06, 36: 0.05}, {29: 0.09, 28: 0.12, 36: 0.10}
+    cal = (_synthetic_cal(qubits, term01, term10, "cal", shots, rng)
+           + _synthetic_cal(qubits, mid01, mid10, "cal_twice", shots, rng))
+    rates = D.cal_twice_rates(cal)
+    tol = 4 * np.sqrt(0.12 / shots)
+    for q in qubits:
+        assert abs(rates[q][0] - mid01[q]) < tol and abs(rates[q][1] - mid10[q]) < tol
+    # IPE on physical qubit 28 (ancilla), sys on 29: j >= 1 mid-circuit, j = 0 terminal
+    t, phys = 4, [28, 29]
+    ro = D.readout_from_cal_twice(cal, "ipe", t, phys)
+    assert abs(ro.p10[0] - term10[28]) < tol
+    assert all(abs(ro.p10[j] - mid10[28]) < tol for j in range(1, t))
+    assert all(abs(ro.p01[j] - mid01[28]) < tol for j in range(1, t))
+    # standard QPE measures everything at the end: terminal rates only
+    ro_q = D.readout_from_cal_twice(cal, "qpe", 3, [28, 36, 29, 99])
+    assert abs(ro_q.p10[0] - term10[28]) < tol and abs(ro_q.p10[1] - term10[36]) < tol
+
+
 def test_split_counts_preserves_shots():
     h = np.array([5, 0, 17, 3, 25, 0, 0, 10])
     parts = D.split_counts(h, 6, np.random.default_rng(0))

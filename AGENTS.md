@@ -67,13 +67,17 @@ files it touches, and its dependencies. Split anything bigger than ~2 hours.
 ```bash
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
 export PYTHONPATH=src                       # or prefix every command with it
-.venv/bin/python -m pytest -q tests                              # 32 tests
+.venv/bin/python -m pytest -q tests                              # 33 tests
 .venv/bin/python scripts/run_sims.py all --backend fake_torino   # all simulations (~5 min)
 .venv/bin/python scripts/plots.py                                # all figures
 .venv/bin/python scripts/summarize.py noisy_fake_torino          # metrics table, any results file
 .venv/bin/python scripts/decode_eval.py decode_fake_torino       # Part B decoders, any results file
 .venv/bin/python scripts/hardware.py plan   --backend fake_torino --suite core   # offline rehearsal
 .venv/bin/python scripts/hardware.py submit --backend fake_torino --suite core --dry-run
+.venv/bin/python scripts/plots.py hardware                       # S1 figure, newest hw run (real beats dry run)
+.venv/bin/python scripts/tables.py --sim noisy_fake_torino       # S2 LaTeX tables -> report/tables/
+.venv/bin/python scripts/decode_eval.py hw_..._results --readout mid   # S4: IPE uses mid-circuit readout
+cd report && latexmk -pdf main.tex                               # report (set \hwbackend in main.tex)
 ```
 
 **Repo map**
@@ -90,8 +94,9 @@ export PYTHONPATH=src                       # or prefix every command with it
 | `scripts/run_sims.py` | all simulator experiments → `results/` | |
 | `scripts/hardware.py` | **human-run** hardware workflow (plan/submit/retrieve/twin) | suites in `SUITES` (tier A/B) |
 | `scripts/decode_eval.py` | Part B decoder comparison → `results/decode_eval_*.json` | |
-| `scripts/plots.py` | every figure → `figures/` | |
-| `report/` | report sources, `ai_log.md` | |
+| `scripts/plots.py` | every figure → `figures/` | `plots.py hardware [name]` for the S1 figure |
+| `scripts/tables.py` | LaTeX tables → `report/tables/` | |
+| `report/` | `main.tex` + `sections/*.tex`, `refs.bib` (all UNVERIFIED until R1), `tables/`, `ai_log.md` | set `\hwbackend` in `main.tex` after H1 |
 
 **Conventions** (don't break them; tests depend on them): U = P(2πφ), φ ∈ [0,1),
 eigenstate |1⟩; integer outcome x, estimate x/2ᵗ; clbit k has weight 2ᵏ; ancilla j
@@ -110,7 +115,7 @@ files, so two people (or agents) can work at once. **Deps** must be `done` first
 
 | ID | Task | Deps | Done when | Status |
 |---|---|---|---|---|
-| H1 | **[HUMAN]** Get IBM Quantum access (course credits or IBM's free Open Plan; check current terms). Save the account locally: `from qiskit_ibm_runtime import QiskitRuntimeService; QiskitRuntimeService.save_account(channel="ibm_quantum_platform", token="…", instance="…")`. Pick a Heron backend that supports dynamic circuits and write its name here: ____ | – | `QiskitRuntimeService().backend("<name>")` works | todo |
+| H1 | **[HUMAN]** Get IBM Quantum access (course credits or IBM's free Open Plan; check current terms). Save the account locally: `from qiskit_ibm_runtime import QiskitRuntimeService; QiskitRuntimeService.save_account(channel="ibm_quantum_platform", token="…", instance="…")`. Pick a Heron backend that supports dynamic circuits and write its name here: **ibm_fez** (also available: ibm_kingston) (**note: `ibm_torino` was retired 2026-04-01**; `ibm_fez` / `ibm_marrakesh` are on the Open Plan and already have matching `noisy_fake_*` simulations, so the S1 figure gets sim points. Then set `\hwbackend` in `report/main.tex`.) | – | `QiskitRuntimeService().backend("<name>")` works | done (2026-12-17) |
 | H2 | **[HUMAN]** Smoke test: `hardware.py plan --backend <ibm> --suite smoke`, then `submit --backend <ibm> --suite smoke`, then `retrieve --manifest results/hw_…_manifest.json` | H1 | results file exists, P(correct) for t=2 looks sane (> 0.8) | todo |
 | H3 | **[HUMAN]** Tier A run: `plan` then `submit --suite core`; `retrieve`; then `twin --manifest … --idle` and `twin --manifest …` (no idle) | H2 | `hw_*_results.json`, `hw_*_twin.json`, `hw_*_twin_idle.json` in `results/`; job IDs in manifest | todo |
 | H4 | **[HUMAN]** *(optional, Part B)* Tier B run if budget remains: `submit --suite decode inject`; `retrieve`; `twin --idle` | H3, B1 decided | results files exist | todo |
@@ -120,10 +125,10 @@ files, so two people (or agents) can work at once. **Deps** must be `done` first
 
 | ID | Task | Files | Deps | Done when | Status |
 |---|---|---|---|---|---|
-| S1 | Hardware-vs-twin-vs-sim-vs-theory figure for tier A (P(correct) vs t, per method; error-when-wrong). Build and test on a fake dry run (`submit --backend fake_torino --suite core --dry-run`, then `twin`), then rerun on real data after H3 | `scripts/plots.py` (new `fig_hardware`) | – | figure renders from a dry-run results file; regenerated after H3 | todo |
-| S2 | Hardware tables for the report: resources (qubits, CZ, depth, mid-circuit ops, est. µs) and accuracy per t, read from results JSON; output LaTeX `tabular` to `report/tables/` | `scripts/tables.py` (new) | – | `report/tables/*.tex` generated by script | todo |
+| S1 | Hardware-vs-twin-vs-sim-vs-theory figure for tier A (P(correct) vs t, per method; error-when-wrong). Build and test on a fake dry run (`submit --backend fake_torino --suite core --dry-run`, then `twin`), then rerun on real data after H3 | `scripts/plots.py` (new `fig_hardware`) | – | figure renders from a dry-run results file; regenerated after H3 | code done (2026-12-16), dry-run figure renders; **rerun `plots.py hardware` after H3** |
+| S2 | Hardware tables for the report: resources (qubits, CZ, depth, mid-circuit ops, est. µs) and accuracy per t, read from results JSON; output LaTeX `tabular` to `report/tables/` | `scripts/tables.py` (new) | – | `report/tables/*.tex` generated by script | done (2026-12-16) |
 | S3 | After H3: analyse tier A. Does IPE still win? Compare with the idle-aware twin vs. plain twin (which predicts hardware better?). Update PLAN.md A.3 status | `scripts/*`, PLAN.md | H3, S1 | numbers in log + PLAN.md | todo |
-| S4 | Read `cal_twice` circuits → estimate *mid-circuit* readout error per qubit (first of two reads vs. prepared state); add `readout_from_cal_twice` to `decoders.py` and a flag in `decode_eval.py` to use it for IPE | `src/qpe/decoders.py`, `scripts/decode_eval.py`, tests | – | unit test on synthetic counts; works on dry-run file | todo |
+| S4 | Read `cal_twice` circuits → estimate *mid-circuit* readout error per qubit (first of two reads vs. prepared state); add `readout_from_cal_twice` to `decoders.py` and a flag in `decode_eval.py` to use it for IPE | `src/qpe/decoders.py`, `scripts/decode_eval.py`, tests | – | unit test on synthetic counts; works on dry-run file | done (2026-12-16) |
 | S5 | *(Part B)* Hardware dots on `inject` and `decoders` figures | `scripts/plots.py` (`fig_inject`, `fig_decoders`) | H4 | figures show hardware | todo |
 | S6 | *(Part B, optional research)* Add system-qubit T1 decay (idle) to the IPE likelihood; check whether it reduces the remaining bias on device-noise sims | `src/qpe/theory.py`, `decoders.py` | – | sim table before/after | todo |
 
@@ -131,7 +136,7 @@ files, so two people (or agents) can work at once. **Deps** must be `done` first
 
 | ID | Task | Files | Deps | Done when | Status |
 |---|---|---|---|---|---|
-| W1 | Report skeleton: LaTeX `report/main.tex` with all sections from PLAN.md outline, figure includes, bib file | `report/main.tex`, `report/refs.bib` | – | compiles to PDF | todo |
+| W1 | Report skeleton: LaTeX `report/main.tex` with all sections from PLAN.md outline, figure includes, bib file | `report/main.tex`, `report/refs.bib` | – | compiles to PDF | done (2026-12-16) |
 | W2 | Background: QPE + Fejér kernel + 4/π² bound; IPE + semiclassical equivalence (short proof). **A human re-derives the IPE correction angles and the equivalence by hand** (needed for the AI statement's verification) | `report/sections/background.tex` | W1 | section written + derivation checked by a human | todo |
 | W3 | Methods: circuits (use `figures/circuit_*`), phases, metrics, noise models (why idle delays were added), shared qubit patch, hardware protocol | `report/sections/methods.tex` | W1 | written | todo |
 | W4 | Results (simulation): noiseless, resources, noisy + error budget (figs `noiseless_t4`, `resources_torino`, `noisy_success`, `ablation_fake_torino`) | `report/sections/results_sim.tex` | W1 | written; every number traceable to results/ | todo |
@@ -181,6 +186,19 @@ parallel with it. Start W1–W4, R1, S1, S2 right away.
 ---
 
 ## 5. Log (newest first, one line per finished task or finding)
+
+* 2026-12-17 · human · H1 done: account saved locally; `QiskitRuntimeService().backends()` lists ibm_fez, ibm_kingston. Using ibm_fez.
+
+* 2026-12-16 · Claude (agent) · S1/S2/S4/W1. New `fig_hardware` (`plots.py hardware`),
+  `scripts/tables.py`, `decoders.cal_twice_rates` / `readout_from_cal_twice` +
+  `decode_eval.py --readout mid`, LaTeX skeleton `report/main.tex` (compiles; red
+  placeholders until hardware files exist). All rehearsed on a fake_torino dry run
+  (`results/hw_fake_torino_20261216_200723_*`, labelled DRY RUN, not for the report).
+  Dry run: exact phase t=6 P(correct) qpe 0.593 / ipe 0.919; idle twin 0.589 / 0.837.
+  Mixed static+dynamic SamplerV2 job on the fake backend did *not* hit the Aer batching
+  bug. Note: `hardware.py` docstring said core = ~45 circuits incl. hqpe2; it is 30 + 4
+  cal (fixed docstring). ibm_torino retired 2026-04-01 (IBM announcement): docs now point
+  to ibm_fez / ibm_marrakesh; core plan on both fake models ≈ 1.7 min QPU. Tests: 33 pass.
 
 * 2026-12-16 · Claude (agent) · Git repo created and pushed to GitHub (H5). Commits must not carry AI co-author trailers (team preference).
 

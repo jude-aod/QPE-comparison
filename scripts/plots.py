@@ -347,7 +347,121 @@ def fig_decoders(name="decode_eval_decode_fake_torino"):
     save(fig, "decoders")
 
 
+def latest_hw_results(prefer_real: bool = True) -> str | None:
+    """Name (no .json) of the newest hardware results file; real runs beat dry runs."""
+    import json
+    cands = []
+    for p in RESULTS.glob("hw_*_results.json"):
+        man = p.with_name(p.name.replace("_results.json", "_manifest.json"))
+        dry = json.loads(man.read_text()).get("dry_run", True) if man.exists() else True
+        cands.append((not dry if prefer_real else True, p.stat().st_mtime, p.stem))
+    return max(cands)[2] if cands else None
+
+
+def fig_hardware(name: str | None = None):
+    """Tier A: hardware vs. digital twin (with/without idle noise) vs. simulation vs. theory.
+
+    Panels 1-3: P(correct) vs t for each test phase. Panel 4: mean error when wrong,
+    averaged over the three phases. Error bars on hardware: binomial standard error.
+    """
+    import json
+    from qpe import analysis
+    name = name or latest_hw_results()
+    if name is None:
+        return
+    base = name.replace("_results", "")
+    man = json.loads((RESULTS / f"{base}_manifest.json").read_text())
+    backend, dry = man["backend"], man.get("dry_run", False)
+
+    def metrics_of(fname):
+        if not have(fname):
+            return None
+        out = {}
+        for r in json.loads((RESULTS / f"{fname}.json").read_text()):
+            if r.get("kind", "qpe") != "qpe" or r["method"] not in ("qpe", "ipe"):
+                continue
+            kw = r.get("kwargs") or {}
+            if kw.get("power_mode", "native") != "native" or kw.get("inject") or \
+                    kw.get("inject_early") or kw.get("repeat", 1) > 1 or kw.get("reset_mode"):
+                continue
+            p = analysis.counts_to_dist(r["counts"], r["t"])
+            out[(r["method"], r["t"], r["phase_name"])] = (analysis.metrics(p, r["phi"], r["t"]),
+                                                           sum(r["counts"].values()))
+        return out
+
+    hw = metrics_of(name)
+    sources = [  # (label, data, linestyle, marker filled?)
+        ("twin + idle", metrics_of(f"{base}_twin_idle"), "--"),
+        ("twin", metrics_of(f"{base}_twin"), ":"),
+    ]
+    fake = backend if backend.startswith("fake_") else backend.replace("ibm_", "fake_")
+    sim = None
+    if have(f"noisy_{fake}"):
+        sim = {}
+        for r in json.loads((RESULTS / f"noisy_{fake}.json").read_text()):
+            if r["target"] == f"noisy:{fake}:idle" and r["method"] in ("qpe", "ipe") and \
+                    (r.get("kwargs") or {}).get("power_mode", "native") == "native":
+                p = analysis.counts_to_dist(r["counts"], r["t"])
+                sim[(r["method"], r["t"], r["phase_name"])] = (analysis.metrics(p, r["phi"], r["t"]),
+                                                               r["shots"])
+    phases = ("exact", "third", "halfbin")
+    ts = sorted({k[1] for k in hw})
+    fig, axes = plt.subplots(1, 4, figsize=(11, 2.8))
+    for ax, pname in zip(axes[:3], phases):
+        ax.plot(ts, [hw and theory.success_probability(theory.ideal_distribution(phases_for(t)[pname], t),
+                                                         phases_for(t)[pname], t) for t in ts],
+                color=INK2, lw=1, ls="-", marker="_", ms=10, label="noiseless theory")
+        for m in ("qpe", "ipe"):
+            for lab, data, ls in sources:
+                if data:
+                    ax.plot(ts, [data[(m, t, pname)][0].p_success for t in ts], color=COLOR[m],
+                            ls=ls, lw=1.2, alpha=0.8)
+            if sim:
+                ax.plot(ts, [sim[(m, t, pname)][0].p_success for t in ts if (m, t, pname) in sim],
+                        color=COLOR[m], ls="none", marker="x", ms=5, alpha=0.8)
+            ps = np.array([hw[(m, t, pname)][0].p_success for t in ts])
+            ns = np.array([hw[(m, t, pname)][1] for t in ts])
+            ax.errorbar(ts, ps, yerr=np.sqrt(ps * (1 - ps) / ns), color=COLOR[m], marker=MARKER[m],
+                        lw=2, capsize=2, label=NAME[m])
+        phi_lab = "1/3" if pname == "third" else ("on grid" if pname == "exact" else "between grid pts")
+        ax.set_title(f"{pname} phase ({phi_lab})", color=INK, fontsize=8)
+        ax.set_xticks(ts)
+        ax.set_xlabel("bits of precision t")
+        ax.set_ylim(0, 1.02)
+    axes[0].set_ylabel("P(correct)")
+    ax = axes[3]
+    for m in ("qpe", "ipe"):
+        for lab, data, ls in [("hardware", hw, "-")] + sources:
+            if data:
+                ax.plot(ts, [np.mean([data[(m, t, p)][0].mean_error_if_wrong * 2**t for p in phases])
+                             for t in ts], color=COLOR[m], ls=ls, lw=2 if ls == "-" else 1.2,
+                        marker=MARKER[m] if ls == "-" else None)
+    ax.set_title("error when wrong (avg of 3 phases)", color=INK, fontsize=8)
+    ax.set_ylabel("grid steps")
+    ax.set_xlabel("bits of precision t")
+    ax.set_xticks(ts)
+    from matplotlib.lines import Line2D
+    handles, labels = axes[0].get_legend_handles_labels()
+    handles += [Line2D([], [], color=INK2, ls="--", lw=1.2), Line2D([], [], color=INK2, ls=":", lw=1.2)]
+    labels += ["twin + idle noise", "twin (no idle)"]
+    if sim:
+        handles.append(Line2D([], [], color=INK2, ls="none", marker="x"))
+        labels.append(f"Aer sim ({fake} model + idle)")
+    fig.legend(handles, labels, loc="lower center", ncol=len(labels), fontsize=7,
+               bbox_to_anchor=(0.5, -0.1))
+    title = f"{backend}, {man['stamp']}, {man['shots']} shots"
+    if dry:
+        title = "DRY RUN on fake device (not hardware): " + title
+    fig.suptitle(title, color="#c62f30" if dry else INK, fontsize=9, y=1.03)
+    fig.subplots_adjust(wspace=0.35)
+    save(fig, f"hardware_{backend}" + ("_dryrun" if dry else ""))
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "hardware":  # plots.py hardware [hw_..._results]
+        fig_hardware(sys.argv[2] if len(sys.argv) > 2 else None)
+        sys.exit()
+    fig_hardware()
     fig_circuits()
     fig_readout_theory()
     if have("noiseless"):

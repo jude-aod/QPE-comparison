@@ -9,16 +9,16 @@ Typical flow:
     # 0. rehearse the whole pipeline offline on a fake device (no account needed)
     python scripts/hardware.py submit   --backend fake_torino --dry-run
     # 1. see what would be sent and roughly how much QPU time it needs
-    python scripts/hardware.py plan     --backend ibm_torino
+    python scripts/hardware.py plan     --backend ibm_fez
     # 2. submit (writes results/hw_<backend>_<stamp>_manifest.json with job ids)
-    python scripts/hardware.py submit   --backend ibm_torino
+    python scripts/hardware.py submit   --backend ibm_fez
     # 3. later: fetch results into the same record format the simulators produce
     python scripts/hardware.py retrieve --manifest results/hw_..._manifest.json
     # 4. re-simulate the *same transpiled circuits* with that day's calibration data
     python scripts/hardware.py twin     --manifest results/hw_..._manifest.json
 
-What is submitted (default "core" suite, ~45 circuits):
-  * methods qpe, ipe, hqpe2 for t = 2..6 and the three phases of experiments.phases_for
+What is submitted (default "core" suite = tier A, 30 circuits + 4 calibration):
+  * methods qpe, ipe for t = 2..6 and the three phases of experiments.phases_for
   * readout calibration: |0> and |1> measured on each physical qubit used, plus a
     "measure twice" circuit to estimate mid-circuit (vs terminal) readout error.
 """
