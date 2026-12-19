@@ -143,7 +143,7 @@ files, so two people (or agents) can work at once. **Deps** must be `done` first
 | W5 | Results (hardware) | `report/sections/results_hw.tex` | S3 | written | todo |
 | W6 | Intro + related work + contributions; conclusion with limitations, dead ends, next steps | `report/sections/intro.tex`, `conclusion.tex` | R1 | written | todo |
 | W7 | *(Part B)* Extension section: decoders + error injection, positioned against Koh et al. / Jang et al. | `report/sections/extension.tex` | R2, S5 or sim-only | written | todo |
-| W8 | **[HUMAN]** AI usage statement (tools, tasks, verification, 3–5 prompts) from `report/ai_log.md` | `report/sections/ai.tex` | – | written by a human | todo |
+| W8 | **[HUMAN]** AI usage statement (tools, tasks, verification, 3–5 prompts) from `report/ai_log.md` | `report/sections/ai.tex` | – | written by a human | draft done (Claude, 2026-12-18); **humans: check every sentence, confirm or delete the two red \todo checks, compile** |
 | W9 | Final pass: 5–8 pages, all figures regenerate, tests pass, code link, `TeamXX_Final.pdf` | – | all | submitted | todo |
 
 ### Lane R: Reading (**[HUMAN]** reads; agents may help find and summarize, never cite unread work)
@@ -186,6 +186,8 @@ parallel with it. Start W1–W4, R1, S1, S2 right away.
 ---
 
 ## 5. Log (newest first, one line per finished task or finding)
+
+* 2026-12-18 · Claude (agent) · W8 drafted at the user's request: `report/sections/ai.tex` (tools, tasks, verification, 4 prompts) from `report/ai_log.md`. Two red `\todo` lines remain for human-only checks (hand re-derivation + code review; papers read). Not compiled (no LaTeX on this machine). Tests: 33 pass.
 
 * 2026-12-17 · human · H1 done: account saved locally; `QiskitRuntimeService().backends()` lists ibm_fez, ibm_kingston. Using ibm_fez.
 
